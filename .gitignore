@@ -1,0 +1,6 @@
+preview/
+node_modules/
+.env
+.env.*
+*.log
+*.tar.gz

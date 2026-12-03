@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#76529c"><meta name="description" content="輕鐵友：新界西的輕鐵資訊、影像、車迷交流與10題知識挑戰。互動原型。">
+ <title>輕鐵友｜下一站，有你份。</title>
+ <link rel="icon" href="./assets/icon.svg" type="image/svg+xml"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+ <a class="skip-link" href="#main">跳到內容</a>
+ <div class="app-shell">
+  <aside class="sidebar">
+   <a class="brand" href="#today" aria-label="輕鐵友首頁"><span class="brand-mark" aria-hidden="true">輕</span><span>輕鐵友<small>LIGHT RAIL CLUB</small></span></a>
+   <span class="rail-stripes" aria-hidden="true"></span>
+   <div class="sidebar-intro">同一段路，<br>一班同路人。</div>
+   <nav id="desktop-nav" class="desktop-nav" aria-label="主要導覽"></nav>
+   <button class="sidebar-quiz" data-action="go" data-page="challenge"><span>10</span><div>輕鐵忠誠度測試<small>每日識多啲輕鐵</small></div></button>
+   <div class="sidebar-bottom"><span class="status-dot"></span> 香港製作・車迷視角<p>互動原型 v0.2<br>示範資料・個人紀錄儲存於本機</p><button class="text-button" data-action="about">關於呢個 Web App ↗</button></div>
+  </aside>
+  <div class="workspace">
+   <header class="topbar"><a class="mobile-brand" href="#today"><span class="brand-mark" aria-hidden="true">輕</span>輕鐵友</a><div class="topbar-label">屯門 <span>／</span> 元朗 <span>／</span> 天水圍</div><div class="topbar-right"><span id="today-date"></span><span class="prototype-pill">互動原型</span><button class="icon-button" data-action="go" data-page="me" aria-label="我的收藏及紀錄"><span aria-hidden="true">友</span></button></div></header>
+   <main id="main" tabindex="-1"></main>
+   <footer class="page-footer">輕鐵友 · 車迷自發社群原型 <span>下一站，有你份。</span></footer>
+  </div>
+ </div>
+ <nav id="mobile-nav" class="mobile-nav" aria-label="手機導覽"></nav>
+ <dialog id="app-dialog"><button class="dialog-close icon-button" data-action="close-dialog" aria-label="關閉">×</button><div id="dialog-body"></div></dialog>
+ <div id="toast" class="toast" role="status" aria-live="polite"></div>
+ <noscript><p>請開啟 JavaScript，以使用分頁、收藏及10題問答功能。</p></noscript>
+ <script type="module" src="./app.js"></script>
+</body>
+</html>
