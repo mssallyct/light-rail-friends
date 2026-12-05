@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as content from '../dist/content.js';
+import * as editorial from '../dist/editorial-data.js';
+import * as news from '../dist/news-data.js';
 import * as engine from '../dist/quiz-engine.js';
 import * as progression from '../dist/progression.js';
 import * as rewards from '../dist/quiz-rewards.js';
+import {handleMemberApi} from '../worker/member-api.js';
+import {createDatabase} from './helpers/sqlite-d1.mjs';
 
 const storageKey = 'light-rail-friends-v1';
 const source = (await readFile(new URL('../dist/app.js', import.meta.url), 'utf8'))
@@ -13,7 +17,7 @@ const source = (await readFile(new URL('../dist/app.js', import.meta.url), 'utf8
 
 // Run the actual app handlers and rendering functions with minimal DOM sinks.
 // This checks state, persistence and rendered text, not browser layout or CSS.
-function boot(storage = new Map(), initialHash = '#today') {
+function boot(storage = new Map(), initialHash = '#today', api = null) {
   const documentEvents = new Map(), windowEvents = new Map();
   const listen = events => (type, handler) => {
     events.set(type, [...(events.get(type) || []), handler]);
@@ -44,7 +48,8 @@ function boot(storage = new Map(), initialHash = '#today') {
     }
   };
   const context = vm.createContext({
-    ...content, ...engine, ...progression, ...rewards,
+    ...content, ...editorial, ...news, ...engine, ...progression, ...rewards,
+    ...(api?{fetch:()=>{},memberApi:api}:{}),
     document, location,
     window: {addEventListener: listen(windowEvents), scrollTo() {}},
     localStorage: {
@@ -59,6 +64,7 @@ function boot(storage = new Map(), initialHash = '#today') {
   vm.runInContext(source, context, {filename: 'dist/app.js'});
   return {
     storage,
+    ready: vm.runInContext('memberReady',context),
     state: () => JSON.parse(vm.runInContext('JSON.stringify(state)', context)),
     html: () => elements.get('#main').innerHTML,
     async click(action, data = {}) {
@@ -71,6 +77,49 @@ function boot(storage = new Map(), initialHash = '#today') {
 }
 
 const membership = app => progression.getMembership(app.state().progress);
+
+test('connection loss cannot award local pieces or cache member records; expired login clears member history',async()=>{
+ const DB=createDatabase();let failure=0;
+ const api=async(path='/api/member',body,method='POST')=>{
+  if(failure)throw Object.assign(new Error('連線中斷'),{status:failure});
+  const response=await handleMemberApi(new Request('https://rail.test'+path,{method:body===undefined?'GET':method,headers:{'oai-authenticated-user-id':'reconnect-member','oai-authenticated-user-email':'reconnect@example.test','origin':'https://rail.test','content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}),{DB});
+  const data=await response.json();if(!response.ok)throw Object.assign(new Error(data.error.message),{status:response.status});return data;
+ };
+ try{
+  const app=boot(new Map(),'#me',api);await app.ready;await app.click('start-quiz');
+  const question=app.state().round.questions[0];await app.click('answer',{id:question.answer});
+  failure=503;await app.click('refresh-member');await app.click('confirm-answer');await app.click('next-question');await app.click('finish-quiz');
+  assert.equal(Object.keys(app.state().round.confirmed).length,0);assert.equal(app.state().round.index,0);assert.equal(membership(app).totalPieces,0);
+  await app.click('bookmark',{id:'photography-start'});
+  const saved=JSON.parse(app.storage.get(storageKey));assert.equal(saved.round,null);assert.equal(saved.history.length,0);assert.equal(saved.progress.earnedKeys.length,0);
+  failure=0;await app.click('refresh-member');await completeRound(app);assert.equal(membership(app).totalPieces,1);
+  failure=401;await app.click('refresh-member');assert.equal(app.state().history.length,0);assert.equal(membership(app).totalPieces,0);assert.equal(app.state().round,null);
+ }finally{DB.close();}
+});
+
+test('actual browser handlers save a perfect round to the member API and restore it on another client',async()=>{
+ const DB=createDatabase();
+ const api=async(path='/api/member',body,method='POST')=>{
+  const headers={'oai-authenticated-user-id':'flow-member','oai-authenticated-user-email':'member@example.test','origin':'https://rail.test','content-type':'application/json'};
+  const response=await handleMemberApi(new Request('https://rail.test'+path,{method:body===undefined?'GET':method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB});
+  const data=await response.json();
+  if(!response.ok)throw Object.assign(new Error(data.error.message),{status:response.status});
+  return data;
+ };
+ try{
+  let app=boot(new Map(),'#me',api);await app.ready;
+  assert.match(app.html(),/會員記錄已連線/);
+  await app.click('start-quiz',{mode:'random'});
+  await completeRound(app);
+  assert.equal(membership(app).totalPieces,1);
+  app=boot(new Map(),'#me',api);await app.ready;
+  assert.equal(membership(app).totalPieces,1);
+  assert.equal(app.state().history.length,1);
+  await app.click('go',{page:'news'});assert.match(app.html(),/18 篇精選紀錄/);
+  await app.click('go',{page:'puzzles'});assert.match(app.html(),/元朗街角/);
+  await app.click('go',{page:'community'});assert.match(app.html(),/輕鐵友編輯部/);
+ }finally{DB.close();}
+});
 
 async function completeRound(app, wrongIndex = -1) {
   const before = membership(app).totalPieces;

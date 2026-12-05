@@ -4,3 +4,6 @@ node_modules/
 .env.*
 *.log
 *.tar.gz
+dist/server/
+dist/.openai/
+.local/
